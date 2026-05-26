@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analisador Aviator Pro - Sistema Estabilizado</title>
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <style>
+        :root {
+            --azul: #2196F3;
+            --roxo: #9c27b0;
+            --rosa: #e91e63;
+            --fundo: #121214;
+            --card: #202024;
+            --texto: #e1e1e6;
+            --destaque: #00b37e;
+            --abas: #29292e;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--fundo);
+            color: var(--texto);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 650px;
+        }
+
+        h1, h2 {
+            text-align: center;
+            color: #fff;
+            margin-top: 5px;
+        }
+
+        .abas-container {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 20px;
+            background-color: var(--card);
+            padding: 5px;
+            border-radius: 8px;
+        }
+
+        .aba-btn {
+            flex: 1;
+            padding: 12px;
+            background: none;
+            border: none;
+            color: #8d8d99;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            border-radius: 6px;
+        }
+
+        .aba-btn.ativa {
+            background-color: var(--abas);
+            color: #fff;
+        }
+
+        .conteudo-aba { display: none; }
+        .conteudo-aba.ativa { display: block; }
+
+        .card {
+            background-color: var(--card);
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        }
+
+        /* Área de Upload */
+        .upload-area {
+            border: 2px dashed #29292e;
+            padding: 25px 20px;
+            text-align: center;
+            border-radius: 6px;
+            background: #121214;
+            cursor: pointer;
+            margin-bottom: 15px;
+        }
+        .upload-area:hover { border-color: var(--destaque); }
+        #inputPrint { display: none; }
+
+        /* Teclado Manual de Correção */
+        .teclado-manual {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-top: 10px;
+        }
+        .btn-cor {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 6px;
+            font-weight: bold;
+            color: white;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        .status-loading {
+            display: none;
+            text-align: center;
+            color: #e1e1e6;
+            font-weight: bold;
+            padding: 10px;
+            background-color: #29292e;
+            border-radius: 4px;
+            margin-bottom: 15px;
+        }
+
+        /* Badges de exibição */
+        .badge {
+            display: inline-block;
+            padding: 6px 12px;
+            border-radius: 4px;
+            font-weight: bold;
+            color: #fff;
+            margin: 3px;
+        }
+        .Azul { background-color: var(--azul); }
+        .Roxo { background-color: var(--roxo); }
+        .Rosa { background-color: var(--rosa); }
+
+        .historico-lista {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            max-height: 120px;
+            overflow-y: auto;
+            padding: 10px;
+            background: #121214;
+            border-radius: 4px;
+        }
+
+        .resultado-item {
+            margin: 10px 0;
+            padding: 10px;
+            border-left: 5px solid #fff;
+            background-color: #29292e;
+        }
+
+        .galeria-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .item-galeria {
+            background-color: #121214;
+            border: 1px solid #29292e;
+            border-radius: 6px;
+            padding: 8px;
+            text-align: center;
+        }
+
+        .item-galeria img {
+            width: 100%;
+            height: 90px;
+            object-fit: cover;
+            border-radius: 4px;
+        }
+
+        button.btn-global {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 4px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .btn-danger { background-color: #f75a68; color: #fff; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>✈️ Analisador Aviator Pro</h1>
+
+    <div class="abas-container">
+        <button class="aba-btn ativa" onclick="alternarAba('aba-analise', this)">📊 Painel de Análise</button>
+        <button class="aba-btn" onclick="alternarAba('aba-galeria', this)">🗄️ Prints Armazenados (<span id="contadorGaleria">0</span>)</button>
+    </div>
+
+    <div id="aba-analise" class="conteudo-aba ativa">
+        
+        <div class="card">
+            <h2>📥 Enviar Novo Print</h2>
+            <div class="upload-area" onclick="document.getElementById('inputPrint').click()">
+                <span style="font-size: 35px;">📸</span>
+                <p>Clique para enviar o <strong>Print do Histórico</strong></p>
+                <input type="file" id="inputPrint" accept="image/*" onchange="carregarEProcessarImagem(this)">
+            </div>
+            <div id="statusOcr" class="status-loading">🔄 Analisando imagem...</div>
+        </div>
+
+        <div class="card" style="border: 1px solid #333;">
+            <h2>⌨️ Inserção Manual / Ajuste Rápido</h2>
+            <p style="font-size: 13px; color: #8d8d99; text-align: center; margin-top: -5px;">Se a IA falhar na imagem ou quiser adicionar rodadas em tempo real sem printar:</p>
+            <div class="teclado-manual">
+                <button class="btn-cor Azul" onclick="adicionarCorManual('Azul')">+ Azul (1x-1.99x)</button>
+                <button class="btn-cor Roxo" onclick="adicionarCorManual('Roxo')">+ Roxo (2x-9.99x)</button>
+                <button class="btn-cor Rosa" onclick="adicionarCorManual('Rosa')">+ Rosa (10x+)</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>📊 Análise de Padrões Recentes</h2>
+            <div id="padraoDetectado" style="margin-bottom: 15px;"></div>
+            <div id="resultadoAnalise">Aguardando dados... Adicione via print ou use o teclado de ajuste acima.</div>
+        </div>
+
+        <div class="card">
+            <h2>📈 Sequência Histórica Gravada</h2>
+            <p>Total de rodadas salvas na memória: <span id="totalRodadas">0</span></p>
+            <div class="historico-lista" id="historicoVisual"></div>
+            <p style="font-size: 11px; color: #8d8d99; text-align: right; margin-top: 5px;">*Clique em qualquer vela para apagá-la do histórico.</p>
+        </div>
+    </div>
+
+    <div id="aba-galeria" class="conteudo-aba">
+        <div class="card">
+            <h2>📸 Galeria de Imagens Guardadas</h2>
+            <div class="galeria-grid" id="galeriaPrints"></div>
+            <button class="btn-global btn-danger" onclick="limparTudo()">Limpar Todo o Sistema</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Carrega o histórico focado estritamente na cor para evitar falhas numéricas
+    let historicoCores = JSON.parse(localStorage.getItem('av_stb_cores')) || [];
+    let galeriaPrints = JSON.parse(localStorage.getItem('av_stb_prints')) || [];
+
+    // Massa de dados inicial estável
+    if (historicoCores.length === 0) {
+        historicoCores = ["Azul", "Azul", "Roxo", "Rosa", "Azul", "Azul", "Roxo", "Rosa", "Azul", "Roxo", "Azul", "Azul", "Roxo"];
+        salvarDados();
+    }
+
+    function alternarAba(idAba, botao) {
+        document.querySelectorAll('.conteudo-aba').forEach(aba => aba.classList.remove('ativa'));
+        document.querySelectorAll('.aba-btn').forEach(btn => btn.classList.remove('ativa'));
+        document.getElementById(idAba).classList.add('ativa');
+        botao.classList.add('ativa');
+    }
+
+    function salvarDados() {
+        localStorage.setItem('av_stb_cores', JSON.stringify(historicoCores));
+        localStorage.setItem('av_stb_prints', JSON.stringify(galeriaPrints));
+        atualizarInterfaces();
+    }
+
+    function atualizarInterfaces() {
+        document.getElementById('totalRodadas').innerText = historicoCores.length;
+        document.getElementById('contadorGaleria').innerText = galeriaPrints.length;
+
+        // Atualiza a visualização permitindo excluir itens clicando neles
+        const divHist = document.getElementById('historicoVisual');
+        divHist.innerHTML = '';
+        historicoCores.forEach((cor, idx) => {
+            divHist.innerHTML += `<span class="badge ${cor}" onclick="removerItemHistorico(${idx})" style="cursor:pointer;" title="Clique para remover">${cor}</span>`;
+        });
+
+        const divGaleria = document.getElementById('galeriaPrints');
+        divGaleria.innerHTML = '';
+        if (galeriaPrints.length === 0) {
+            divGaleria.innerHTML = `<p style="grid-column: 1/-1; text-align: center; color: #8d8d99;">Nenhum print armazenado.</p>`;
+            return;
+        }
+        galeriaPrints.forEach((print) => {
+            divGaleria.innerHTML += `
+                <div class="item-galeria">
+                    <img src="${print.base64}">
+                    <span style="font-size:10px; color:#8d8d99;">${print.data}</span>
+                </div>`;
+        });
+    }
+
+    // Adiciona cor manualmente (Controle total do usuário)
+    function adicionarCorManual(cor) {
+        historicoCores.push(cor);
+        salvarDados();
+        
+        // Pega as últimas 3 cores do histórico para reanalisar a probabilidade atual
+        const ultimasTres = historicoCores.slice(-3);
+        mostrarAnaliseNaTela(ultimasTres);
+    }
+
+    function removerItemHistorico(index) {
+        historicoCores.splice(index, 1);
+        salvarDados();
+    }
+
+    // ==========================================
+    // ESCANEAMENTO RESILIENTE (FOCO EM VELAS)
+    // ==========================================
+    function carregarEProcessarImagem(input) {
+        const arquivo = input.files[0];
+        if (!arquivo) return;
+
+        const statusOcr = document.getElementById('statusOcr');
+        statusOcr.style.display = 'block';
+
+        const leitor = new FileReader();
+        leitor.onload = function(e) {
+            const imgBase64 = e.target.result;
+
+            Tesseract.recognize(arquivo, 'eng', {
+                tessedit_char_whitelist: '0123456789.xX,'
+            }).then(({ data: { text } }) => {
+                statusOcr.style.display = 'none';
+
+                // Tratamento de segurança contra erros de leitura de caracteres
+                const limpo = text.toLowerCase().replace(/[^0-9.\s]/g, ' '); 
+                const blocos = limpo.split(/[\s\n]+/);
+                const valores = blocos.map(b => parseFloat(b)).filter(n => !isNaN(n) && n >= 1.0 && n < 5000);
+
+                if (valores.length === 0) {
+                    alert("A IA não conseguiu ler os números com clareza. Use o 'Teclado Manual' abaixo para adicionar a sequência rapidamente e não perder a jogada!");
+                    return;
+                }
+
+                // Armazena o print na galeria
+                const dataAtual = new Date().toLocaleTimeString('pt-BR', {hour: '2-digit', minute:'2-digit'});
+                galeriaPrints.unshift({ base64: imgBase64, data: dataAtual });
+
+                // Converte em cores estáveis
+                let novasCores = valores.map(v => v < 2.0 ? "Azul" : v < 10.0 ? "Roxo" : "Rosa");
+                
+                // Alimenta o banco de dados principal
+                novasCores.forEach(cor => historicoCores.push(cor));
+                
+                salvarDados();
+                mostrarAnaliseNaTela(novasCores);
+            }).catch(() => {
+                statusOcr.style.display = 'none';
+                alert("Erro de processamento da imagem.");
+            });
+        };
+        leitor.readAsDataURL(arquivo);
+    }
+
+    function mostrarAnaliseNaTela(sequenciaPadrao) {
+        const divPadrao = document.getElementById('padraoDetectado');
+        divPadrao.innerHTML = '<strong>Padrão analisado no momento:</strong><br>';
+        sequenciaPadrao.forEach(cor => {
+            divPadrao.innerHTML += `<span class="badge ${cor}">${cor}</span>`;
+        });
+
+        analisarPadroesNoHistorico(sequenciaPadrao);
+    }
+
+    // ==========================================
+    // ALGORITMO COMPARADOR DE COMPORTAMENTO
+    // ==========================================
+    function analisarPadroesNoHistorico(padraoBuscado) {
+        const tamanhoPadrao = padraoBuscado.length;
+        const limiteBusca = historicoCores.length - tamanhoPadrao; 
+        let proximasCores = [];
+
+        // Varre buscando a combinação exata de cores de comportamento
+        for (let i = 0; i < limiteBusca; i++) {
+            let trechoHistorico = historicoCores.slice(i, i + tamanhoPadrao);
+            if (JSON.stringify(trechoHistorico) === JSON.stringify(padraoBuscado)) {
+                proximasCores.push(historicoCores[i + tamanhoPadrao]);
+            }
+        }
+
+        const divResultado = document.getElementById('resultadoAnalise');
+        if (proximasCores.length === 0) {
+            divResultado.innerHTML = `<p>⚠️ Sem repetições passadas idênticas para a sequência de cores <strong>${padraoBuscado.join(' ➡️ ')}</strong>.</p>`;
+            return;
+        }
+
+        const totalEncontrado = proximasCores.length;
+        const contagem = { Azul: 0, Roxo: 0, Rosa: 0 };
+        proximasCores.forEach(cor => contagem[cor]++);
+
+        let htmlResultado = `<p>Comportamento idêntico detectado <strong>${totalEncontrado} vezes</strong> no histórico.</p><h3>Probabilidades para a próxima vela:</h3>`;
+        ['Azul', 'Roxo', 'Rosa'].forEach(cor => {
+            const pct = ((contagem[cor] / totalEncontrado) * 100).toFixed(2);
+            htmlResultado += `
+                <div class="resultado-item" style="border-left-color: var(--${cor.toLowerCase()})">
+                    <span class="badge ${cor}">${cor}</span> <strong>${pct}%</strong> (${contagem[cor]}/${totalEncontrado} vezes)
+                </div>`;
+        });
+        divResultado.innerHTML = htmlResultado;
+    }
+
+    function limparTudo() {
+        if(confirm("Deseja apagar todos os dados?")) {
+            historicoCores = []; galeriaPrints = []; salvarDados();
+            document.getElementById('resultadoAnalise').innerText = "Sistema reiniciado.";
+            document.getElementById('padraoDetectado').innerHTML = "";
+        }
+    }
+
+    atualizarInterfaces();
+</script>
+</body>
+</html>
+  
+
+
+
+
+
+
